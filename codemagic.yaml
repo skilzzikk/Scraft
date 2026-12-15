@@ -5,20 +5,23 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       vars:
-        BUNDLE_ID: "app.fig8994.tourmaline9948"
         XCODE_PROJECT: "Scraft.xcodeproj"
         XCODE_SCHEME: "Scraft"
+        BUNDLE_ID: "app.fig8994.tourmaline9948"
       ios_signing:
         distribution_type: development
         bundle_identifier: app.fig8994.tourmaline9948
+        provisioning_profiles:
+          - scraft_profile
+        certificates:
+          - scraft_cert
     scripts:
-      - name: Set up code signing
+      - name: Set up signing
         script: |
           keychain initialize
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_DEVELOPMENT --create
           keychain add-certificates
           xcode-project use-profiles
-      - name: Build ipa
+      - name: Build IPA
         script: |
           xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
@@ -26,10 +29,3 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
-    publishing:
-      email:
-        recipients:
-          - user@example.com
-        notify:
-          success: true
-          failure: true
