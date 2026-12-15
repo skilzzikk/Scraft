@@ -4,17 +4,14 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
-      vars:
-        XCODE_PROJECT: "Scraft.xcodeproj"
-        XCODE_SCHEME: "Scraft"
-        BUNDLE_ID: "app.fig8994.tourmaline9948"
       ios_signing:
-        distribution_type: development
-        bundle_identifier: app.fig8994.tourmaline9948
         provisioning_profiles:
           - scraft_profile
         certificates:
           - scraft_cert
+      vars:
+        XCODE_PROJECT: "Scraft.xcodeproj"
+        XCODE_SCHEME: "Scraft"
     scripts:
       - name: Set up signing
         script: |
