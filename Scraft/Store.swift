@@ -117,7 +117,7 @@ final class AppStore: ObservableObject {
             let text = String(data: data, encoding: .utf8) ?? ""
 
             if contentType.contains("application/json") || trimmed.hasSuffix(".json") {
-                if let parsed = try? parseScheduleJSON(data: data) {
+                if let parsed = try? parseScheduleJSON(data: data), !parsed.isEmpty {
                     mergeSchedule(parsed)
                     statusMessage = "Расписание импортировано из school.mos.ru."
                     return
@@ -184,7 +184,8 @@ final class AppStore: ObservableObject {
         isLoadingSchedule = true
         defer { isLoadingSchedule = false }
         mosRuScheduleURL = trimmedURL
-        if let result = parseScheduleFromPagePayload(payload) , result.contains(where: { !$0.lessons.isEmpty }) {
+        let result = parseScheduleFromPagePayload(payload)
+        if !result.isEmpty && result.contains(where: { !$0.lessons.isEmpty }) {
             mergeSchedule(result)
             statusMessage = "Расписание загружено из school.mos.ru."
         } else {
@@ -226,13 +227,10 @@ final class AppStore: ObservableObject {
         // 1) JSON candidates embedded in page
         if let jsons = obj["json"] as? [String] {
             for js in jsons {
+                // sometimes nested as object
                 if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
                     let parsed = parseScheduleFromAny(any)
                     if !parsed.isEmpty { return parsed }
-                }
-                // sometimes nested as object
-                if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
-                    if let parsed = parseScheduleFromAny(any), !parsed.isEmpty { return parsed }
                 }
             }
         }
@@ -482,12 +480,6 @@ final class AppStore: ObservableObject {
             }
         }
         return []
-    }
-
-    private func homeworkFromDict(_ d: [String: Any]) -> HomeworkItem {
-        let subject = (d["subject"] as? String) ?? (d["subject_name"] as? String) ?? ""
-        let task = (d["task"] as? String) ?? (d["description"] as? String) ?? (d["homework"] as? String) ?? (d["text"] as? String) ?? ""
-        return HomeworkItem(subject: subject, task: task, dueDate: nil, done: false, source: "school.mos.ru")
     }
 
     private func parseScheduleFromText(_ text: String) -> [DaySchedule] {
