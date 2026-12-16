@@ -220,14 +220,15 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func parseScheduleFromPagePayload(_ payload: String) -> [DaySchedule]? {
+    private func parseScheduleFromPagePayload(_ payload: String) -> [DaySchedule] {
         guard let data = payload.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
         // 1) JSON candidates embedded in page
         if let jsons = obj["json"] as? [String] {
             for js in jsons {
-                if let jd = js.data(using: .utf8), let parsed = try? parseScheduleJSON(data: jd), !parsed.isEmpty {
-                    return parsed
+                if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
+                    let parsed = parseScheduleFromAny(any)
+                    if !parsed.isEmpty { return parsed }
                 }
                 // sometimes nested as object
                 if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
@@ -318,13 +319,13 @@ final class AppStore: ObservableObject {
             if let dict = node as? [String: Any] {
                 // common shapes
                 if let arr = dict["homeworks"] as? [[String: Any]] {
-                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
+                    for h in arr { items.append(homeworkFromDict(h)) }
                 }
                 if let arr = dict["homework_entries"] as? [[String: Any]] {
-                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
+                    for h in arr { items.append(homeworkFromDict(h)) }
                 }
                 if let arr = dict["items"] as? [[String: Any]] {
-                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
+                    for h in arr { items.append(homeworkFromDict(h)) }
                 }
                 for (_,v) in dict { walk(v) }
             } else if let arr = node as? [Any] { for v in arr { walk(v) } }
@@ -340,10 +341,10 @@ final class AppStore: ObservableObject {
         return uniq
     }
 
-    private func homeworkFromDict(_ h: [String: Any]) -> HomeworkItem? {
+    private func homeworkFromDict(_ h: [String: Any]) -> HomeworkItem {
         let subject = (h["subject_name"] as? String) ?? (h["subject"] as? String) ?? ((h["subject"] as? [String: Any])?["name"] as? String) ?? ""
         let task = (h["description"] as? String) ?? (h["text"] as? String) ?? (h["homework"] as? String) ?? (h["homework_entry"] as? String) ?? ""
-        guard !task.isEmpty || !subject.isEmpty else { return nil }
+        guard !task.isEmpty || !subject.isEmpty else { return HomeworkItem(task: "", source: "school.mos.ru") }
         let done = (h["is_done"] as? Bool) ?? (h["done"] as? Bool) ?? false
         var due: Date? = nil
         if let ds = (h["date"] as? String) ?? (h["due_date"] as? String) ?? (h["deadline"] as? String) {
@@ -438,7 +439,7 @@ final class AppStore: ObservableObject {
             for (k, v) in grouped where !result.contains(where: { $0.name == k }) {
                 result.append(DaySchedule(name: k, lessons: v))
             }
-            return result.isEmpty ? nil : result
+            return result
         }
         return []
     }
