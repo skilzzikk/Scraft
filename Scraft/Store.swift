@@ -288,7 +288,7 @@ final class AppStore: ObservableObject {
                         let teacher = (a["teacher_name"] as? String) ?? ((a["teachers"] as? [[String: Any]])?.first?["name"] as? String) ?? ""
                         let day = (a["weekday"] as? String) ?? (a["day_name"] as? String) ?? (a["date"] as? String) ?? "День"
                         guard !name.isEmpty else { continue }
-                        byDay[mapDayName(day), default: []].append(Lesson(subject: name, time: time, room: room, teacher: teacher))
+                        byDay[mapDayName(day), default: []].append(Lesson(time: time, subject: name, room: room, teacher: teacher))
                     }
                     for (d,ls) in byDay { result.append(DaySchedule(name: d, lessons: ls)) }
                 }
@@ -400,7 +400,7 @@ final class AppStore: ObservableObject {
 
     // MARK: - Parsing helpers
 
-    private func parseScheduleJSON(data: Data) throws -> [DaySchedule]? {
+    private func parseScheduleJSON(data: Data) throws -> [DaySchedule] {
         // Try a few common shapes
         let obj = try JSONSerialization.jsonObject(with: data)
         var result: [DaySchedule] = []
@@ -440,7 +440,7 @@ final class AppStore: ObservableObject {
             }
             return result.isEmpty ? nil : result
         }
-        return nil
+        return []
     }
 
     private func parseLessonArray(_ arr: [Any]) -> [Lesson] {
@@ -463,7 +463,7 @@ final class AppStore: ObservableObject {
         return Lesson(time: time, subject: subject, room: room, teacher: teacher)
     }
 
-    private func parseHomeworkJSON(data: Data) throws -> [HomeworkItem]? {
+    private func parseHomeworkJSON(data: Data) throws -> [HomeworkItem] {
         let obj = try JSONSerialization.jsonObject(with: data)
         var items: [HomeworkItem] = []
         if let arr = obj as? [[String: Any]] {
@@ -480,24 +480,13 @@ final class AppStore: ObservableObject {
                 return items
             }
         }
-        return nil
+        return []
     }
 
     private func homeworkFromDict(_ d: [String: Any]) -> HomeworkItem {
         let subject = (d["subject"] as? String) ?? (d["subject_name"] as? String) ?? ""
         let task = (d["task"] as? String) ?? (d["description"] as? String) ?? (d["homework"] as? String) ?? (d["text"] as? String) ?? ""
         return HomeworkItem(subject: subject, task: task, dueDate: nil, done: false, source: "school.mos.ru")
-    }
-
-    private func mapDayName(_ raw: String) -> String {
-        let r = raw.lowercased()
-        if r.contains("mon") || r.contains("понед") { return "Понедельник" }
-        if r.contains("tue") || r.contains("втор") { return "Вторник" }
-        if r.contains("wed") || r.contains("сред") { return "Среда" }
-        if r.contains("thu") || r.contains("четвер") { return "Четверг" }
-        if r.contains("fri") || r.contains("пятниц") { return "Пятница" }
-        if r.contains("sat") || r.contains("суббот") { return "Суббота" }
-        return raw
     }
 
     private func parseScheduleFromText(_ text: String) -> [DaySchedule] {
