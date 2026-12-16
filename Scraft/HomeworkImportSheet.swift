@@ -10,13 +10,13 @@ struct HomeworkImportSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ScraftSectionHeader(title: "ДЗ из mos.ru", subtitle: "Укажите ссылку на домашнее задание из mos.ru.")
+                    ScraftSectionHeader(title: "ДЗ из school.mos.ru", subtitle: "Войдите в school.mos.ru и загрузите домашнее задание.")
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Ссылка")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.black)
-                        TextField("https://mos.ru/...", text: $url)
+                        TextField("https://school.mos.ru/...", text: $url)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
@@ -33,8 +33,8 @@ struct HomeworkImportSheet: View {
                     }
                     .disabled(store.isLoadingHomework || (url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && store.mosRuHomeworkURL.isEmpty))
 
-                    ScraftGhostButton("Открыть mos.ru в браузере", systemImage: "safari") {
-                        if url.isEmpty { url = store.mosRuHomeworkURL.isEmpty ? "https://www.mos.ru/" : store.mosRuHomeworkURL }
+                    ScraftGhostButton("Открыть school.mos.ru в браузере", systemImage: "safari") {
+                        if url.isEmpty { url = store.mosRuHomeworkURL.isEmpty ? "https://school.mos.ru/" : store.mosRuHomeworkURL }
                         showWeb = true
                     }
 
@@ -42,7 +42,7 @@ struct HomeworkImportSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Примечание")
                                 .font(.system(size: 15, weight: .semibold))
-                            Text("mos.ru требует авторизацию. Если автоматический импорт не сработал, откройте mos.ru в браузере, войдите в аккаунт, скопируйте нужную ссылку и повторите попытку. Также можно добавить задания вручную.")
+                            Text("school.mos.ru требует авторизацию. Откройте встроенный браузер, войдите, перейдите к нужному разделу (домашние задания/расписание) и нажмите \"Использовать ссылку\", затем загрузите. Если автоматически не распознаётся — можно добавить вручную.")
                                 .font(.system(size: 13))
                                 .foregroundColor(.scraftMuted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -74,10 +74,14 @@ struct HomeworkImportSheet: View {
                 }
             }
             .sheet(isPresented: $showWeb) {
-                WebImportView(title: "mos.ru", urlString: url.isEmpty ? "https://www.mos.ru/" : url) { selected in
+                WebImportView(title: "school.mos.ru", urlString: url.isEmpty ? "https://school.mos.ru/" : url, onUseURL: { selected in
                     url = selected
                     store.mosRuHomeworkURL = selected
-                }
+                }, onImportPage: { selected, payload in
+                    url = selected
+                    store.mosRuHomeworkURL = selected
+                    Task { await store.importHomework(fromPagePayload: payload, sourceURL: selected) }
+                })
             }
             .onAppear { url = store.mosRuHomeworkURL }
         }

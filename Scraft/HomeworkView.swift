@@ -124,7 +124,7 @@ struct HomeworkView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Список пуст")
                             .font(.system(size: 17, weight: .semibold))
-                        Text("Добавьте домашнее задание вручную или загрузите его с mos.ru по ссылке.")
+                        Text("Добавьте домашнее задание вручную или загрузите его с school.mos.ru по ссылке.")
                             .font(.system(size: 14))
                             .foregroundColor(.scraftMuted)
                         HStack(spacing: 10) {
@@ -132,7 +132,7 @@ struct HomeworkView: View {
                                 editingItem = nil
                                 showAdd = true
                             }
-                            ScraftGhostButton("Из mos.ru", systemImage: "link") {
+                            ScraftGhostButton("Из school.mos.ru", systemImage: "link") {
                                 showImport = true
                             }
                         }
@@ -179,8 +179,8 @@ struct HomeworkView: View {
                                 .font(.system(size: 12))
                                 .foregroundColor(.scraftMuted)
                         }
-                        if item.source == "mos.ru" {
-                            Text("mos.ru")
+                        if item.source == "school.mos.ru" {
+                            Text("school.mos.ru")
                                 .font(.system(size: 10, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3)
@@ -212,10 +212,10 @@ struct HomeworkView: View {
     private var importBlock: some View {
         ScraftCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text("ДЗ с mos.ru")
+                Text("ДЗ из school.mos.ru")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(.black)
-                Text("Подключите ссылку на страницу/данные домашнего задания из mos.ru. Загруженные задания помечаются меткой mos.ru.")
+                Text("Войдите в school.mos.ru во встроенном браузере и загрузите ДЗ. Загруженные задания помечаются меткой school.mos.ru.")
                     .font(.system(size: 13))
                     .foregroundColor(.scraftMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -226,7 +226,7 @@ struct HomeworkView: View {
                     Button(role: .destructive) {
                         store.clearMosHomework()
                     } label: {
-                        Text("Удалить задания из mos.ru")
+                        Text("Удалить задания из school.mos.ru")
                             .font(.system(size: 13))
                     }
                     .padding(.top, 4)

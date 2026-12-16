@@ -10,13 +10,13 @@ struct ScheduleImportSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ScraftSectionHeader(title: "Импорт расписания", subtitle: "Ссылка на mos.ru или любой JSON/страницу с расписанием.")
+                    ScraftSectionHeader(title: "Импорт расписания", subtitle: "Войдите в school.mos.ru и импортируйте расписание по ссылке или из открытой страницы.")
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Ссылка")
                             .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.black)
-                        TextField("https://mos.ru/...", text: $url)
+                        TextField("https://school.mos.ru/...", text: $url)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
@@ -33,8 +33,8 @@ struct ScheduleImportSheet: View {
                     }
                     .disabled(store.isLoadingSchedule || (url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && store.mosRuScheduleURL.isEmpty))
 
-                    ScraftGhostButton("Открыть mos.ru в браузере", systemImage: "safari") {
-                        if url.isEmpty { url = store.mosRuScheduleURL.isEmpty ? "https://www.mos.ru/" : store.mosRuScheduleURL }
+                    ScraftGhostButton("Открыть school.mos.ru в браузере", systemImage: "safari") {
+                        if url.isEmpty { url = store.mosRuScheduleURL.isEmpty ? "https://school.mos.ru/" : store.mosRuScheduleURL }
                         showWeb = true
                     }
 
@@ -42,7 +42,7 @@ struct ScheduleImportSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Как это работает")
                                 .font(.system(size: 15, weight: .semibold))
-                            Text("• Если ссылка отдаёт JSON с расписанием — уроки добавятся автоматически.\n• Если это обычная страница mos.ru, приложение попробует распознать текст.\n• Если mos.ru требует вход, откройте страницу в браузере, авторизуйтесь и скопируйте актуальную ссылку/данные. При необходимости добавьте уроки вручную.")
+                            Text("• Откройте school.mos.ru во встроенном браузере и войдите в аккаунт.\n• После входа откройте страницу с расписанием и нажмите \"Использовать ссылку\", затем \"Импортировать\".\n• Если ссылка не распознаётся автоматически, добавьте уроки вручную.")
                                 .font(.system(size: 13))
                                 .foregroundColor(.scraftMuted)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -74,10 +74,14 @@ struct ScheduleImportSheet: View {
                 }
             }
             .sheet(isPresented: $showWeb) {
-                WebImportView(title: "mos.ru", urlString: url.isEmpty ? "https://www.mos.ru/" : url) { selected in
+                WebImportView(title: "school.mos.ru", urlString: url.isEmpty ? "https://school.mos.ru/" : url, onUseURL: { selected in
                     url = selected
                     store.mosRuScheduleURL = selected
-                }
+                }, onImportPage: { selected, payload in
+                    url = selected
+                    store.mosRuScheduleURL = selected
+                    Task { await store.importSchedule(fromPagePayload: payload, sourceURL: selected) }
+                })
             }
             .onAppear { url = store.mosRuScheduleURL }
         }

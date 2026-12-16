@@ -34,7 +34,7 @@ struct HomeworkItem: Identifiable, Codable, Equatable {
     var task: String
     var dueDate: Date?
     var done: Bool
-    var source: String // "manual" or "mos.ru"
+    var source: String // "manual" or "school.mos.ru"
 
     init(id: UUID = UUID(), subject: String = "", task: String = "", dueDate: Date? = nil, done: Bool = false, source: String = "manual") {
         self.id = id

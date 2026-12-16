@@ -94,12 +94,12 @@ final class AppStore: ObservableObject {
     }
 
     func clearMosHomework() {
-        homework.removeAll { $0.source == "mos.ru" }
+        homework.removeAll { $0.source == "school.mos.ru" }
     }
 
-    // MARK: - Import from mos.ru link
-    // The app accepts a mos.ru schedule link or a JSON/ICS/text payload.
-    // For mos.ru pages that require auth, the user can paste a share link or
+    // MARK: - Import from school.mos.ru link
+    // The app accepts a school.mos.ru link or a JSON/ICS/text payload.
+    // For school.mos.ru pages that require auth, the user can sign in in the built-in browser or
     // use the built-in web import screen; this function also tries to parse
     // structured JSON if the URL returns it.
     func importSchedule(from urlString: String) async {
@@ -108,6 +108,7 @@ final class AppStore: ObservableObject {
             statusMessage = "Некорректная ссылка."
             return
         }
+        mosRuScheduleURL = trimmed
         isLoadingSchedule = true
         defer { isLoadingSchedule = false }
         do {
@@ -118,7 +119,7 @@ final class AppStore: ObservableObject {
             if contentType.contains("application/json") || trimmed.hasSuffix(".json") {
                 if let parsed = try? parseScheduleJSON(data: data) {
                     mergeSchedule(parsed)
-                    statusMessage = "Расписание импортировано из mos.ru."
+                    statusMessage = "Расписание импортировано из school.mos.ru."
                     return
                 }
             }
@@ -127,7 +128,7 @@ final class AppStore: ObservableObject {
             let parsed = parseScheduleFromText(text)
             if parsed.contains(where: { !$0.lessons.isEmpty }) {
                 mergeSchedule(parsed)
-                statusMessage = "Расписание импортировано по ссылке."
+                statusMessage = "Расписание импортировано из school.mos.ru."
             } else {
                 statusMessage = "Не удалось распознать расписание автоматически. Откройте ссылку в окне импорта и добавьте уроки вручную."
             }
@@ -142,6 +143,7 @@ final class AppStore: ObservableObject {
             statusMessage = "Некорректная ссылка."
             return
         }
+        mosRuHomeworkURL = trimmed
         isLoadingHomework = true
         defer { isLoadingHomework = false }
         do {
@@ -152,24 +154,221 @@ final class AppStore: ObservableObject {
             if contentType.contains("application/json") || trimmed.hasSuffix(".json") {
                 if let items = try? parseHomeworkJSON(data: data), !items.isEmpty {
                     // replace mos.ru homework
-                    homework.removeAll { $0.source == "mos.ru" }
+                    homework.removeAll { $0.source == "school.mos.ru" }
                     homework.insert(contentsOf: items, at: 0)
-                    statusMessage = "Домашнее задание загружено с mos.ru."
+                    statusMessage = "Домашнее задание загружено с school.mos.ru."
                     return
                 }
             }
 
             let items = parseHomeworkFromText(text)
             if !items.isEmpty {
-                homework.removeAll { $0.source == "mos.ru" }
+                homework.removeAll { $0.source == "school.mos.ru" }
                 homework.insert(contentsOf: items, at: 0)
-                statusMessage = "Домашнее задание импортировано по ссылке."
+                statusMessage = "Домашнее задание импортировано из school.mos.ru."
             } else {
                 statusMessage = "Не удалось распознать ДЗ автоматически. Проверьте ссылку или добавьте вручную."
             }
         } catch {
             statusMessage = "Ошибка загрузки: \(error.localizedDescription)"
         }
+    }
+
+    // MARK: - Import from signed-in browser page (school.mos.ru)
+    func importSchedule(fromPagePayload payload: String, sourceURL: String) async {
+        let trimmedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !payload.isEmpty else {
+            statusMessage = "Не удалось прочитать страницу."
+            return
+        }
+        isLoadingSchedule = true
+        defer { isLoadingSchedule = false }
+        mosRuScheduleURL = trimmedURL
+        if let result = parseScheduleFromPagePayload(payload) , result.contains(where: { !$0.lessons.isEmpty }) {
+            mergeSchedule(result)
+            statusMessage = "Расписание загружено из school.mos.ru."
+        } else {
+            // fallback: try fetch by URL
+            if !trimmedURL.isEmpty {
+                await importSchedule(from: trimmedURL)
+            } else {
+                statusMessage = "Не удалось распознать расписание на странице. Откройте раздел с расписанием и попробуйте снова."
+            }
+        }
+    }
+
+    func importHomework(fromPagePayload payload: String, sourceURL: String) async {
+        let trimmedURL = sourceURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !payload.isEmpty else {
+            statusMessage = "Не удалось прочитать страницу."
+            return
+        }
+        isLoadingHomework = true
+        defer { isLoadingHomework = false }
+        mosRuHomeworkURL = trimmedURL
+        let items = parseHomeworkFromPagePayload(payload)
+        if !items.isEmpty {
+            homework.removeAll { $0.source == "school.mos.ru" }
+            homework.insert(contentsOf: items, at: 0)
+            statusMessage = "Домашнее задание загружено из school.mos.ru."
+        } else {
+            if !trimmedURL.isEmpty {
+                await importHomework(from: trimmedURL)
+            } else {
+                statusMessage = "Не удалось распознать ДЗ на странице. Откройте раздел с домашними заданиями и попробуйте снова."
+            }
+        }
+    }
+
+    private func parseScheduleFromPagePayload(_ payload: String) -> [DaySchedule]? {
+        guard let data = payload.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        // 1) JSON candidates embedded in page
+        if let jsons = obj["json"] as? [String] {
+            for js in jsons {
+                if let jd = js.data(using: .utf8), let parsed = try? parseScheduleJSON(data: jd), !parsed.isEmpty {
+                    return parsed
+                }
+                // sometimes nested as object
+                if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
+                    if let parsed = parseScheduleFromAny(any), !parsed.isEmpty { return parsed }
+                }
+            }
+        }
+        // 2) parse visible text
+        let text = (obj["text"] as? String) ?? ""
+        let parsed = parseScheduleFromText(text)
+        return parsed
+    }
+
+    private func parseHomeworkFromPagePayload(_ payload: String) -> [HomeworkItem] {
+        guard let data = payload.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        if let jsons = obj["json"] as? [String] {
+            for js in jsons {
+                if let jd = js.data(using: .utf8), let items = try? parseHomeworkJSON(data: jd), !items.isEmpty {
+                    return items
+                }
+                if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
+                    let items = parseHomeworkFromAny(any)
+                    if !items.isEmpty { return items }
+                }
+            }
+        }
+        let text = (obj["text"] as? String) ?? ""
+        return parseHomeworkFromText(text)
+    }
+
+    private func parseScheduleFromAny(_ any: Any) -> [DaySchedule] {
+        var result: [DaySchedule] = []
+        func walk(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                // common school.mos patterns
+                if let days = dict["days"] as? [[String: Any]] {
+                    for d in days {
+                        let name = (d["name"] as? String) ?? (d["day_name"] as? String) ?? (d["weekday"] as? String) ?? "День"
+                        let lessonsRaw = (d["lessons"] as? [Any]) ?? (d["activities"] as? [Any]) ?? (d["lesson_activities"] as? [Any]) ?? []
+                        let lessons = parseLessonArray(lessonsRaw)
+                        if !lessons.isEmpty { result.append(DaySchedule(name: name, lessons: lessons)) }
+                    }
+                }
+                if let schedule = dict["schedule"] as? [String: Any] {
+                    for (k,v) in schedule {
+                        let lessons = parseLessonArray((v as? [Any]) ?? [])
+                        if !lessons.isEmpty { result.append(DaySchedule(name: mapDayName(k), lessons: lessons)) }
+                    }
+                }
+                // diary payloads
+                if let activities = dict["activities"] as? [[String: Any]], !activities.isEmpty {
+                    var byDay: [String: [Lesson]] = [:]
+                    for a in activities {
+                        let name = (a["subject_name"] as? String) ?? (a["lesson"] as? [String: Any])?["subject_name"] as? String ?? (a["subject"] as? String) ?? ""
+                        let time = (a["begin_utc"] as? String) ?? (a["begin_time"] as? String) ?? (a["time"] as? String) ?? ""
+                        let room = (a["room_name"] as? String) ?? (a["room_number"] as? String) ?? (a["room"] as? String) ?? ""
+                        let teacher = (a["teacher_name"] as? String) ?? ((a["teachers"] as? [[String: Any]])?.first?["name"] as? String) ?? ""
+                        let day = (a["weekday"] as? String) ?? (a["day_name"] as? String) ?? (a["date"] as? String) ?? "День"
+                        guard !name.isEmpty else { continue }
+                        byDay[mapDayName(day), default: []].append(Lesson(subject: name, time: time, room: room, teacher: teacher))
+                    }
+                    for (d,ls) in byDay { result.append(DaySchedule(name: d, lessons: ls)) }
+                }
+                for (_,v) in dict { walk(v) }
+            } else if let arr = node as? [Any] {
+                for v in arr { walk(v) }
+            }
+        }
+        walk(any)
+        // dedupe by day name
+        var merged: [DaySchedule] = []
+        for day in result {
+            if let idx = merged.firstIndex(where: { normalize($0.name) == normalize(day.name) }) {
+                for l in day.lessons {
+                    if !merged[idx].lessons.contains(where: { normalize($0.subject)==normalize(l.subject) && $0.time==l.time }) {
+                        merged[idx].lessons.append(l)
+                    }
+                }
+            } else { merged.append(day) }
+        }
+        return merged
+    }
+
+    private func parseHomeworkFromAny(_ any: Any) -> [HomeworkItem] {
+        var items: [HomeworkItem] = []
+        func walk(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                // common shapes
+                if let arr = dict["homeworks"] as? [[String: Any]] {
+                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
+                }
+                if let arr = dict["homework_entries"] as? [[String: Any]] {
+                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
+                }
+                if let arr = dict["items"] as? [[String: Any]] {
+                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
+                }
+                for (_,v) in dict { walk(v) }
+            } else if let arr = node as? [Any] { for v in arr { walk(v) } }
+        }
+        walk(any)
+        // dedupe
+        var uniq: [HomeworkItem] = []
+        for it in items {
+            if !uniq.contains(where: { normalize($0.task)==normalize(it.task) && normalize($0.subject)==normalize(it.subject) }) {
+                uniq.append(it)
+            }
+        }
+        return uniq
+    }
+
+    private func homeworkFromDict(_ h: [String: Any]) -> HomeworkItem? {
+        let subject = (h["subject_name"] as? String) ?? (h["subject"] as? String) ?? ((h["subject"] as? [String: Any])?["name"] as? String) ?? ""
+        let task = (h["description"] as? String) ?? (h["text"] as? String) ?? (h["homework"] as? String) ?? (h["homework_entry"] as? String) ?? ""
+        guard !task.isEmpty || !subject.isEmpty else { return nil }
+        let done = (h["is_done"] as? Bool) ?? (h["done"] as? Bool) ?? false
+        var due: Date? = nil
+        if let ds = (h["date"] as? String) ?? (h["due_date"] as? String) ?? (h["deadline"] as? String) {
+            let f = ISO8601DateFormatter()
+            due = f.date(from: ds)
+            if due == nil {
+                let df = DateFormatter(); df.locale = Locale(identifier: "ru_RU"); df.dateFormat = "yyyy-MM-dd"
+                due = df.date(from: String(ds.prefix(10)))
+            }
+        }
+        return HomeworkItem(subject: subject, task: task, dueDate: due, done: done, source: "school.mos.ru")
+    }
+
+    private func mapDayName(_ s: String) -> String {
+        let n = normalize(s)
+        let map: [String:String] = [
+            "monday":"Понедельник","mon":"Понедельник","пн":"Понедельник","понедельник":"Понедельник",
+            "tuesday":"Вторник","tue":"Вторник","вт":"Вторник","вторник":"Вторник",
+            "wednesday":"Среда","wed":"Среда","ср":"Среда","среда":"Среда",
+            "thursday":"Четверг","thu":"Четверг","чт":"Четверг","четверг":"Четверг",
+            "friday":"Пятница","fri":"Пятница","пт":"Пятница","пятница":"Пятница",
+            "saturday":"Суббота","sat":"Суббота","сб":"Суббота","суббота":"Суббота",
+            "sunday":"Воскресенье","sun":"Воскресенье","вс":"Воскресенье","воскресенье":"Воскресенье"
+        ]
+        return map[n] ?? s
     }
 
     private func fetch(url: URL) async throws -> (Data, URLResponse) {
@@ -287,7 +486,7 @@ final class AppStore: ObservableObject {
     private func homeworkFromDict(_ d: [String: Any]) -> HomeworkItem {
         let subject = (d["subject"] as? String) ?? (d["subject_name"] as? String) ?? ""
         let task = (d["task"] as? String) ?? (d["description"] as? String) ?? (d["homework"] as? String) ?? (d["text"] as? String) ?? ""
-        return HomeworkItem(subject: subject, task: task, dueDate: nil, done: false, source: "mos.ru")
+        return HomeworkItem(subject: subject, task: task, dueDate: nil, done: false, source: "school.mos.ru")
     }
 
     private func mapDayName(_ raw: String) -> String {
@@ -324,7 +523,7 @@ final class AppStore: ObservableObject {
                     } else {
                         result[di].lessons.append(Lesson(time: line, subject: ""))
                     }
-                } else if line.count > 2 && line.count < 60 && !lower.contains("mos.ru") && !lower.contains("cookie") {
+                } else if line.count > 2 && line.count < 60 && !lower.contains("school.mos.ru") && !lower.contains("mos.ru") && !lower.contains("cookie") {
                     // Might be a subject name line
                     // Only add if it looks like a subject (starts with capital letter)
                     if let first = line.first, String(first).uppercased() == String(first), line.rangeOfCharacter(from: .decimalDigits) == nil {
@@ -352,7 +551,7 @@ final class AppStore: ObservableObject {
                     .replacingOccurrences(of: "Домашнее задание", with: "", options: .caseInsensitive)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !task.isEmpty {
-                    items.append(HomeworkItem(subject: "", task: task, source: "mos.ru"))
+                    items.append(HomeworkItem(subject: "", task: task, source: "school.mos.ru"))
                 }
             }
         }

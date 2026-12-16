@@ -145,7 +145,7 @@ struct ScheduleView: View {
                         Text("Пока нет уроков")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundColor(.black)
-                        Text("Добавьте урок вручную или импортируйте расписание по ссылке mos.ru.")
+                        Text("Добавьте урок вручную или импортируйте расписание по ссылке school.mos.ru.")
                             .font(.system(size: 14))
                             .foregroundColor(.scraftMuted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -228,10 +228,10 @@ struct ScheduleView: View {
     private var importBlock: some View {
         ScraftCard {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Импорт из mos.ru")
+                Text("Импорт из school.mos.ru")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(.black)
-                Text("Вставьте ссылку на расписание из mos.ru или добавьте уроки вручную. Можно открыть страницу в built-in браузере и скопировать ссылку.")
+                Text("Вставьте ссылку на расписание из school.mos.ru или добавьте уроки вручную. Можно открыть страницу во встроенном браузере и после входа скопировать нужную ссылку.")
                     .font(.system(size: 13))
                     .foregroundColor(.scraftMuted)
                     .fixedSize(horizontal: false, vertical: true)
