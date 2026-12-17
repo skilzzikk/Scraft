@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UIKit
+import Vision
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -751,11 +752,35 @@ final class AppStore: ObservableObject {
         }
     }
 
+
+    private func recognizeText(from image: UIImage) async throws -> String {
+        guard let cgImage = image.cgImage else { return "" }
+        return try await withCheckedThrowingContinuation { cont in
+            let request = VNRecognizeTextRequest { request, error in
+                if let error = error {
+                    cont.resume(throwing: error)
+                    return
+                }
+                let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
+                let lines = observations.compactMap { $0.topCandidates(1).first?.string }
+                cont.resume(returning: lines.joined(separator: "\n"))
+            }
+            request.recognitionLanguages = ["ru-RU", "en-US"]
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = true
+            let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+            do {
+                try handler.perform([request])
+            } catch {
+                cont.resume(throwing: error)
+            }
+        }
+    }
     func importSchedule(fromImage image: UIImage) async {
         isLoadingSchedule = true
         defer { isLoadingSchedule = false }
         do {
-            let text = try await PhotoTextImporter.recognizeText(from: image)
+            let text = try await recognizeText(from: image)
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { statusMessage = "На фото не найден текст."; return }
             let parsed = parseScheduleFromText(t)
@@ -775,7 +800,7 @@ final class AppStore: ObservableObject {
         isLoadingHomework = true
         defer { isLoadingHomework = false }
         do {
-            let text = try await PhotoTextImporter.recognizeText(from: image)
+            let text = try await recognizeText(from: image)
             let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { statusMessage = "На фото не найден текст."; return }
             var items = parseHomeworkFromText(t)
