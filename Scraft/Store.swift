@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -18,6 +19,8 @@ final class AppStore: ObservableObject {
     @Published var isLoadingSchedule = false
     @Published var isLoadingHomework = false
     @Published var statusMessage: String? = nil
+
+    func setStatus(_ msg: String?) { statusMessage = msg }
 
     private let scheduleKey = "scraft.schedule.v1"
     private let homeworkKey = "scraft.homework.v1"
@@ -130,10 +133,18 @@ final class AppStore: ObservableObject {
                 mergeSchedule(parsed)
                 statusMessage = "Расписание импортировано из school.mos.ru."
             } else {
-                statusMessage = "Не удалось распознать расписание автоматически. Откройте ссылку в окне импорта и добавьте уроки вручную."
+                if trimmed.contains("school.mos.ru") {
+                    statusMessage = "school.mos.ru требует вход. Откройте ссылку во встроенном браузере, войдите, откройте раздел \"Расписание\" и нажмите \"Взять с этой страницы\"."
+                } else {
+                    statusMessage = "Не удалось распознать расписание автоматически. Откройте ссылку в окне импорта или используйте фото/текст."
+                }
             }
         } catch {
-            statusMessage = "Ошибка загрузки: \(error.localizedDescription)"
+            if trimmed.contains("school.mos.ru") {
+                statusMessage = "Не удалось загрузить по ссылке (нужен вход). Откройте school.mos.ru во встроенном браузере, войдите и нажмите \"Взять с этой страницы\"."
+            } else {
+                statusMessage = "Ошибка загрузки: \(error.localizedDescription)"
+            }
         }
     }
 
@@ -167,10 +178,18 @@ final class AppStore: ObservableObject {
                 homework.insert(contentsOf: items, at: 0)
                 statusMessage = "Домашнее задание импортировано из school.mos.ru."
             } else {
-                statusMessage = "Не удалось распознать ДЗ автоматически. Проверьте ссылку или добавьте вручную."
+                if trimmed.contains("school.mos.ru") {
+                    statusMessage = "school.mos.ru требует вход. Откройте ссылку во встроенном браузере, войдите, откройте раздел \"Домашние задания\" и нажмите \"Взять с этой страницы\"."
+                } else {
+                    statusMessage = "Не удалось распознать ДЗ автоматически. Используйте встроенный браузер, фото или текст."
+                }
             }
         } catch {
-            statusMessage = "Ошибка загрузки: \(error.localizedDescription)"
+            if trimmed.contains("school.mos.ru") {
+                statusMessage = "Не удалось загрузить по ссылке (нужен вход). Откройте school.mos.ru во встроенном браузере, войдите и нажмите \"Взять с этой страницы\"."
+            } else {
+                statusMessage = "Ошибка загрузки: \(error.localizedDescription)"
+            }
         }
     }
 
@@ -222,40 +241,58 @@ final class AppStore: ObservableObject {
     }
 
     private func parseScheduleFromPagePayload(_ payload: String) -> [DaySchedule] {
-        guard let data = payload.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
-        // 1) JSON candidates embedded in page
-        if let jsons = obj["json"] as? [String] {
-            for js in jsons {
-                // sometimes nested as object
-                if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
-                    let parsed = parseScheduleFromAny(any)
-                    if !parsed.isEmpty { return parsed }
+        // payload may be JSON from WebView or plain text
+        if let data = payload.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            // 1) JSON candidates embedded in page
+            if let jsons = obj["json"] as? [String] {
+                for js in jsons {
+                    if let jd = js.data(using: .utf8) {
+                        if let parsed = try? parseScheduleJSON(data: jd), !parsed.isEmpty { return parsed }
+                        if let any = try? JSONSerialization.jsonObject(with: jd) {
+                            let parsed = parseScheduleFromAny(any)
+                            if !parsed.isEmpty { return parsed }
+                        }
+                    }
                 }
             }
+            // 2) html/text
+            let text = (obj["text"] as? String) ?? ""
+            let html = (obj["html"] as? String) ?? ""
+            let combined = text + "\n" + stripHTML(html)
+            let parsed = parseScheduleFromText(combined)
+            if !parsed.contains(where: { !$0.lessons.isEmpty }) {
+                // try structured DOM extraction hints from text
+                return parseScheduleFromLooseText(text)
+            }
+            return parsed
         }
-        // 2) parse visible text
-        let text = (obj["text"] as? String) ?? ""
-        let parsed = parseScheduleFromText(text)
-        return parsed
+        // plain text fallback
+        return parseScheduleFromText(payload)
     }
 
     private func parseHomeworkFromPagePayload(_ payload: String) -> [HomeworkItem] {
-        guard let data = payload.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
-        if let jsons = obj["json"] as? [String] {
-            for js in jsons {
-                if let jd = js.data(using: .utf8), let items = try? parseHomeworkJSON(data: jd), !items.isEmpty {
-                    return items
-                }
-                if let jd = js.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: jd) {
-                    let items = parseHomeworkFromAny(any)
-                    if !items.isEmpty { return items }
+        if let data = payload.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let jsons = obj["json"] as? [String] {
+                for js in jsons {
+                    if let jd = js.data(using: .utf8) {
+                        if let items = try? parseHomeworkJSON(data: jd), !items.isEmpty { return items }
+                        if let any = try? JSONSerialization.jsonObject(with: jd) {
+                            let items = parseHomeworkFromAny(any)
+                            if !items.isEmpty { return items }
+                        }
+                    }
                 }
             }
+            let text = (obj["text"] as? String) ?? ""
+            let html = (obj["html"] as? String) ?? ""
+            let combined = text + "\n" + stripHTML(html)
+            let items = parseHomeworkFromText(combined)
+            if !items.isEmpty { return items }
+            return parseHomeworkFromLooseText(text)
         }
-        let text = (obj["text"] as? String) ?? ""
-        return parseHomeworkFromText(text)
+        return parseHomeworkFromText(payload)
     }
 
     private func parseScheduleFromAny(_ any: Any) -> [DaySchedule] {
@@ -317,13 +354,13 @@ final class AppStore: ObservableObject {
             if let dict = node as? [String: Any] {
                 // common shapes
                 if let arr = dict["homeworks"] as? [[String: Any]] {
-                    for h in arr { items.append(homeworkFromDict(h)) }
+                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
                 }
                 if let arr = dict["homework_entries"] as? [[String: Any]] {
-                    for h in arr { items.append(homeworkFromDict(h)) }
+                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
                 }
                 if let arr = dict["items"] as? [[String: Any]] {
-                    for h in arr { items.append(homeworkFromDict(h)) }
+                    for h in arr { if let item = homeworkFromDict(h) { items.append(item) } }
                 }
                 for (_,v) in dict { walk(v) }
             } else if let arr = node as? [Any] { for v in arr { walk(v) } }
@@ -339,10 +376,10 @@ final class AppStore: ObservableObject {
         return uniq
     }
 
-    private func homeworkFromDict(_ h: [String: Any]) -> HomeworkItem {
+    private func homeworkFromDict(_ h: [String: Any]) -> HomeworkItem? {
         let subject = (h["subject_name"] as? String) ?? (h["subject"] as? String) ?? ((h["subject"] as? [String: Any])?["name"] as? String) ?? ""
         let task = (h["description"] as? String) ?? (h["text"] as? String) ?? (h["homework"] as? String) ?? (h["homework_entry"] as? String) ?? ""
-        guard !task.isEmpty || !subject.isEmpty else { return HomeworkItem(task: "", source: "school.mos.ru") }
+        guard !task.isEmpty || !subject.isEmpty else { return nil }
         let done = (h["is_done"] as? Bool) ?? (h["done"] as? Bool) ?? false
         var due: Date? = nil
         if let ds = (h["date"] as? String) ?? (h["due_date"] as? String) ?? (h["deadline"] as? String) {
@@ -466,16 +503,16 @@ final class AppStore: ObservableObject {
         let obj = try JSONSerialization.jsonObject(with: data)
         var items: [HomeworkItem] = []
         if let arr = obj as? [[String: Any]] {
-            for d in arr { items.append(homeworkFromDict(d)) }
+            for d in arr { if let item = homeworkFromDict(d) { items.append(item) } }
             return items
         }
         if let dict = obj as? [String: Any] {
             if let arr = dict["homeworks"] as? [[String: Any]] {
-                for d in arr { items.append(homeworkFromDict(d)) }
+                for d in arr { if let item = homeworkFromDict(d) { items.append(item) } }
                 return items
             }
             if let arr = dict["items"] as? [[String: Any]] {
-                for d in arr { items.append(homeworkFromDict(d)) }
+                for d in arr { if let item = homeworkFromDict(d) { items.append(item) } }
                 return items
             }
         }
@@ -483,36 +520,92 @@ final class AppStore: ObservableObject {
     }
 
     private func parseScheduleFromText(_ text: String) -> [DaySchedule] {
-        // Very simple heuristic: look for day names and following lines with times/subjects.
         let clean = stripHTML(text)
-        let lines = clean.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let rawLines = clean.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        // expand lines like "08:30 Математика 09:20 Русский" a bit by splitting on time patterns
+        var lines: [String] = []
+        for l in rawLines {
+            // split "1. 08:30-09:15 Математика" style
+            lines.append(l)
+        }
         var result: [DaySchedule] = Weekday.ordered.map { DaySchedule(name: $0.rawValue, lessons: []) }
-        var currentDayIndex: Int? = nil
-        let timeRegex = try? NSRegularExpression(pattern: "^\\d{1,2}:\\d{2}")
+        var currentDayIndex: Int? = defaultDayIndexOptional()
+        let timeRegex = try? NSRegularExpression(pattern: "(\\d{1,2}[:.]\\d{2})(?:\\s*[-–—]\\s*(\\d{1,2}[:.]\\d{2}))?")
+        let dayAliases: [(String, Int)] = [
+            ("понедель",0),("monday",0),("пн",0),
+            ("втор",1),("tuesday",1),("вт",1),
+            ("сред",2),("wednesday",2),("ср",2),
+            ("четвер",3),("thursday",3),("чт",3),
+            ("пятниц",4),("friday",4),("пт",4),
+            ("суббот",5),("saturday",5),("сб",5),
+            ("воскрес",6),("sunday",6),("вс",6)
+        ]
+        func detectDay(_ lower: String) -> Int? {
+            for (a, i) in dayAliases { if lower == a || lower.hasPrefix(a) || lower.contains(a) { return i } }
+            return nil
+        }
         for line in lines {
             let lower = line.lowercased()
-            if let idx = result.firstIndex(where: { lower.contains($0.name.lowercased()) }) {
+            if let idx = detectDay(lower), line.count < 40 {
                 currentDayIndex = idx
                 continue
             }
-            if let di = currentDayIndex {
-                let range = NSRange(location: 0, length: line.utf16.count)
-                if timeRegex?.firstMatch(in: line, range: range) != nil {
-                    // "08:30 Математика" or "08:30 - 09:15 Математика"
-                    let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
-                    if parts.count == 2 {
-                        result[di].lessons.append(Lesson(time: parts[0], subject: parts[1]))
+            let range = NSRange(location: 0, length: line.utf16.count)
+            if let m = timeRegex?.firstMatch(in: line, range: range) {
+                let t1 = (line as NSString).substring(with: m.range(at: 1)).replacingOccurrences(of: ".", with: ":")
+                var time = t1
+                if m.range(at: 2).location != NSNotFound {
+                    let t2 = (line as NSString).substring(with: m.range(at: 2)).replacingOccurrences(of: ".", with: ":")
+                    time = "\(t1)-\(t2)"
+                }
+                // subject is rest of line minus time and leading numbers/punctuation
+                var rest = line
+                if let r = Range(m.range, in: line) { rest = String(line[r.upperBound...]) }
+                rest = rest.trimmingCharacters(in: CharacterSet(charactersIn: " -–—.)("))
+                // remove leading room/number tokens like "101 каб"
+                let parts = rest.split(separator: " ").map(String.init)
+                var subject = rest
+                var room = ""
+                var teacher = ""
+                if parts.count >= 2 {
+                    // common pattern: "Математика 204 Иванова И.И." or "Математика каб.204"
+                    if let roomIdx = parts.firstIndex(where: { $0.lowercased().contains("каб") || $0.range(of: "^\\d{2,4}$", options: .regularExpression) != nil }) {
+                        subject = parts[..<roomIdx].joined(separator: " ")
+                        let tail = Array(parts[roomIdx...])
+                        if let firstTail = tail.first, firstTail.range(of: "^\\d{2,4}$", options: .regularExpression) != nil {
+                            room = firstTail
+                            teacher = tail.dropFirst().joined(separator: " ")
+                        } else {
+                            room = tail.first ?? ""
+                            teacher = tail.dropFirst().joined(separator: " ")
+                        }
                     } else {
-                        result[di].lessons.append(Lesson(time: line, subject: ""))
+                        subject = rest
                     }
-                } else if line.count > 2 && line.count < 60 && !lower.contains("school.mos.ru") && !lower.contains("mos.ru") && !lower.contains("cookie") {
-                    // Might be a subject name line
-                    // Only add if it looks like a subject (starts with capital letter)
-                    if let first = line.first, String(first).uppercased() == String(first), line.rangeOfCharacter(from: .decimalDigits) == nil {
-                        // avoid duplicates of day names
-                        let isDay = Weekday.ordered.contains { $0.rawValue.lowercased() == lower }
-                        if !isDay {
-                            result[di].lessons.append(Lesson(subject: line))
+                }
+                subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+                if subject.isEmpty { subject = "Урок" }
+                let di = currentDayIndex ?? 0
+                if !isNoiseLine(subject) {
+                    let lesson = Lesson(time: time, subject: subject, room: room, teacher: teacher)
+                    if !result[di].lessons.contains(where: { normalize($0.subject)==normalize(lesson.subject) && $0.time==lesson.time }) {
+                        result[di].lessons.append(lesson)
+                    }
+                }
+                continue
+            }
+            // line without time but maybe "Математика - кабинет 201" or numbered
+            let cleaned = line.replacingOccurrences(of: "^\\d+[.)]\\s*", with: "", options: .regularExpression)
+            let lowerClean = cleaned.lowercased()
+            if let di = currentDayIndex, cleaned.count > 2, cleaned.count < 80, !isNoiseLine(cleaned) {
+                let isDay = detectDay(lowerClean) != nil && cleaned.count < 20
+                if !isDay {
+                    // likely subject name
+                    let subjHints = ["матем","рус","литер","англ","физ","хим","биол","истор","геог","общ","информ","техн","муз","изо","физра","окр","алгеб","геометр","обж","труд","разговор","проект","естеств"]
+                    let looksLikeSubject = subjHints.contains(where: { lowerClean.contains($0) }) || (cleaned.first.map { String($0).uppercased() == String($0) } ?? false)
+                    if looksLikeSubject && cleaned.rangeOfCharacter(from: .letters) != nil {
+                        if !result[di].lessons.contains(where: { normalize($0.subject) == normalize(cleaned) && $0.time.isEmpty }) {
+                            result[di].lessons.append(Lesson(subject: cleaned))
                         }
                     }
                 }
@@ -521,26 +614,218 @@ final class AppStore: ObservableObject {
         return result
     }
 
+    private func defaultDayIndexOptional() -> Int? {
+        let wd = Calendar.current.component(.weekday, from: Date()) // 1 sun
+        let map = [2:0,3:1,4:2,5:3,6:4,7:5,1:6]
+        return map[wd]
+    }
+
     private func parseHomeworkFromText(_ text: String) -> [HomeworkItem] {
         let clean = stripHTML(text)
-        let lines = clean.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 3 }
+        let lines = clean.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         var items: [HomeworkItem] = []
-        // heuristic: lines containing "дз" or "домаш" or "задание" or bullet-like
-        for line in lines {
+        let subjectHints = ["матем", "русск", "литер", "англ", "физик", "хими", "биолог", "истор", "географ", "обществ", "информ", "технолог", "музык", "изо", "физра", "окр", "алгеб", "геометр", "вероят", "проект"]
+        var currentSubject = ""
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: CharacterSet(charactersIn: "•-*—0123456789. )("))
             let lower = line.lowercased()
-            if lower.contains("домаш") || lower.hasPrefix("дз") || lower.hasPrefix("§") || lower.hasPrefix("- ") || lower.hasPrefix("•") {
+            if line.count < 2 { continue }
+            // detect subject header
+            let isSubject = subjectHints.contains(where: { lower.contains($0) }) && line.count < 50
+            let looksLikeHomework = lower.contains("домаш") || lower.hasPrefix("дз") || lower.contains("§") || lower.contains("упр") || lower.contains("номер") || lower.contains("стр") || lower.contains("параграф") || lower.contains("прочитать") || lower.contains("выуч") || lower.contains("повтор") || lower.contains("напис") || lower.contains("реш")
+            if isSubject && !looksLikeHomework {
+                currentSubject = line
+                continue
+            }
+            if looksLikeHomework || (currentSubject != "" && line.count > 3 && line.count < 200 && !isNoiseLine(line)) {
                 let task = line.replacingOccurrences(of: "Домашнее задание:", with: "", options: .caseInsensitive)
                     .replacingOccurrences(of: "Домашнее задание", with: "", options: .caseInsensitive)
+                    .replacingOccurrences(of: "ДЗ:", with: "", options: .caseInsensitive)
                     .trimmingCharacters(in: .whitespacesAndNewlines)
-                if !task.isEmpty {
-                    items.append(HomeworkItem(subject: "", task: task, source: "school.mos.ru"))
+                if task.count > 2 {
+                    items.append(HomeworkItem(subject: currentSubject, task: task, source: "school.mos.ru"))
                 }
             }
         }
-        // fallback: if nothing matched, don't guess wildly
-        return items
+        // fallback: try to pick meaningful lines if nothing detected
+        if items.isEmpty {
+            for raw in lines {
+                let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                let lower = line.lowercased()
+                if line.count < 4 || line.count > 220 { continue }
+                if isNoiseLine(line) { continue }
+                if lower.contains("school.mos") || lower.contains("распис") || lower.contains("дневник") { continue }
+                // lines that look like tasks
+                if line.rangeOfCharacter(from: .letters) != nil {
+                    items.append(HomeworkItem(subject: "", task: line, source: "school.mos.ru"))
+                }
+            }
+        }
+        // dedupe
+        var uniq: [HomeworkItem] = []
+        for it in items {
+            let t = normalize(it.task)
+            if t.isEmpty { continue }
+            if !uniq.contains(where: { normalize($0.task) == t && normalize($0.subject) == normalize(it.subject) }) {
+                uniq.append(it)
+            }
+        }
+        return uniq
     }
 
+    private func isNoiseLine(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        let noise = ["cookie", "войти", "логин", "пароль", "главная", "настройк", "профил", "выход", "все права", "поддержк", "контакт", "copyright", "school.mos.ru", "mos.ru", "меню", "поиск", "уведомлен", "©"]
+        if noise.contains(where: { lower.contains($0) }) { return true }
+        if line.trimmingCharacters(in: .decimalDigits).isEmpty { return true }
+        return false
+    }
+
+
+    private func parseScheduleFromLooseText(_ text: String) -> [DaySchedule] {
+        // Fallback: look for lines with time ranges and a subject name nearby
+        let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var result: [DaySchedule] = Weekday.ordered.map { DaySchedule(name: $0.rawValue, lessons: []) }
+        var currentDay = defaultDayIndexOptional() ?? 0
+        let timeRegex = try? NSRegularExpression(pattern: "(\\d{1,2}[:.]\\d{2})")
+        let subjHints = ["матем","рус","литер","англ","физ","хим","биол","истор","геог","общ","информ","техн","муз","изо","физра","окр","алгеб","геометр","обж","труд","разговор","проект","естеств","литерат"]
+        var pendingTime: String? = nil
+        for line in lines {
+            let lower = line.lowercased()
+            if let d = detectDayIndex(lower), line.count < 40 { currentDay = d; continue }
+            let range = NSRange(location: 0, length: line.utf16.count)
+            if let m = timeRegex?.firstMatch(in: line, range: range) {
+                let t = (line as NSString).substring(with: m.range(at: 1)).replacingOccurrences(of: ".", with: ":")
+                let rest = line.replacingOccurrences(of: t, with: "").trimmingCharacters(in: CharacterSet(charactersIn: " -–—.()0123456789:"))
+                if rest.count > 2, !isNoiseLine(rest) {
+                    result[currentDay].lessons.append(Lesson(time: t, subject: rest))
+                    pendingTime = nil
+                } else {
+                    pendingTime = t
+                }
+                continue
+            }
+            if let pt = pendingTime, line.count > 2, line.count < 80, !isNoiseLine(line) {
+                result[currentDay].lessons.append(Lesson(time: pt, subject: line))
+                pendingTime = nil
+                continue
+            }
+            if subjHints.contains(where: { lower.contains($0) }) && line.count < 60 && !isNoiseLine(line) {
+                if !result[currentDay].lessons.contains(where: { normalize($0.subject) == normalize(line) }) {
+                    result[currentDay].lessons.append(Lesson(subject: line))
+                }
+            }
+        }
+        return result
+    }
+
+
+    // MARK: - Import from photo / pasted text
+    func importSchedule(fromPastedText text: String) async {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { statusMessage = "Буфер обмена пуст."; return }
+        isLoadingSchedule = true
+        defer { isLoadingSchedule = false }
+        let parsed = parseScheduleFromText(t)
+        let result = parsed.contains(where: { !$0.lessons.isEmpty }) ? parsed : parseScheduleFromLooseText(t)
+        if result.contains(where: { !$0.lessons.isEmpty }) {
+            mergeSchedule(result)
+            statusMessage = "Расписание импортировано из текста."
+        } else {
+            statusMessage = "Не удалось распознать расписание в тексте. Попробуйте фото или ручной ввод."
+        }
+    }
+
+    func importHomework(fromPastedText text: String) async {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { statusMessage = "Буфер обмена пуст."; return }
+        isLoadingHomework = true
+        defer { isLoadingHomework = false }
+        var items = parseHomeworkFromText(t)
+        if items.isEmpty { items = parseHomeworkFromLooseText(t) }
+        if !items.isEmpty {
+            homework.insert(contentsOf: items, at: 0)
+            statusMessage = "Домашнее задание импортировано из текста (\(items.count))."
+        } else {
+            statusMessage = "Не удалось распознать ДЗ в тексте. Попробуйте фото или ручной ввод."
+        }
+    }
+
+    func importSchedule(fromImage image: UIImage) async {
+        isLoadingSchedule = true
+        defer { isLoadingSchedule = false }
+        do {
+            let text = try await PhotoTextImporter.recognizeText(from: image)
+            let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { statusMessage = "На фото не найден текст."; return }
+            let parsed = parseScheduleFromText(t)
+            let result = parsed.contains(where: { !$0.lessons.isEmpty }) ? parsed : parseScheduleFromLooseText(t)
+            if result.contains(where: { !$0.lessons.isEmpty }) {
+                mergeSchedule(result)
+                statusMessage = "Расписание распознано с фото."
+            } else {
+                statusMessage = "Текст найден, но расписание не распознано. Можно вставить текст вручную."
+            }
+        } catch {
+            statusMessage = "Ошибка распознавания: \(error.localizedDescription)"
+        }
+    }
+
+    func importHomework(fromImage image: UIImage) async {
+        isLoadingHomework = true
+        defer { isLoadingHomework = false }
+        do {
+            let text = try await PhotoTextImporter.recognizeText(from: image)
+            let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { statusMessage = "На фото не найден текст."; return }
+            var items = parseHomeworkFromText(t)
+            if items.isEmpty { items = parseHomeworkFromLooseText(t) }
+            // If still empty, split lines into tasks
+            if items.isEmpty {
+                let lines = t.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { $0.count > 3 && !self.isNoiseLine($0) }
+                for line in lines { items.append(HomeworkItem(subject: "", task: line, source: "photo")) }
+            }
+            if !items.isEmpty {
+                homework.insert(contentsOf: items, at: 0)
+                statusMessage = "ДЗ распознано с фото (\(items.count))."
+            } else {
+                statusMessage = "Не удалось распознать ДЗ на фото."
+            }
+        } catch {
+            statusMessage = "Ошибка распознавания: \(error.localizedDescription)"
+        }
+    }
+    private func parseHomeworkFromLooseText(_ text: String) -> [HomeworkItem] {
+        let lines = text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        var items: [HomeworkItem] = []
+        var currentSubject = ""
+        let subjHints = ["матем","рус","литер","англ","физ","хим","биол","истор","геог","общ","информ","техн","муз","изо","физра","окр","алгеб","геометр","обж","труд","разговор","проект","естеств","литерат"]
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let lower = line.lowercased()
+            if line.count < 3 || line.count > 260 { continue }
+            if isNoiseLine(line) { continue }
+            let isSubject = subjHints.contains(where: { lower.contains($0) }) && line.count < 45 && !lower.contains("задан")
+            if isSubject { currentSubject = line; continue }
+            let hasTaskMarker = lower.contains("§") || lower.contains("упр") || lower.contains("стр") || lower.contains("номер") || lower.contains("прочит") || lower.contains("выуч") || lower.contains("повтор") || lower.contains("реш") || lower.contains("напис") || lower.contains("подготов")
+            if hasTaskMarker || (currentSubject != "" && line.count > 8) {
+                items.append(HomeworkItem(subject: currentSubject, task: line, source: "school.mos.ru"))
+            }
+        }
+        var uniq: [HomeworkItem] = []
+        for it in items {
+            let t = normalize(it.task)
+            if t.isEmpty || t.count < 3 { continue }
+            if !uniq.contains(where: { normalize($0.task)==t && normalize($0.subject)==normalize(it.subject) }) { uniq.append(it) }
+        }
+        return uniq
+    }
+
+    private func detectDayIndex(_ lower: String) -> Int? {
+        let dayAliases: [(String, Int)] = [("понедель",0),("monday",0),("втор",1),("tuesday",1),("сред",2),("wednesday",2),("четвер",3),("thursday",3),("пятниц",4),("friday",4),("суббот",5),("saturday",5),("воскрес",6),("sunday",6)]
+        for (a,i) in dayAliases { if lower.contains(a) { return i } }
+        return nil
+    }
     private func stripHTML(_ html: String) -> String {
         var s = html.replacingOccurrences(of: "<br[^>]*>", with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: "</p>", with: "\n", options: .caseInsensitive)

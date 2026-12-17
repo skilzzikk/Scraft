@@ -48,5 +48,9 @@
 	</dict>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Нужно для выбора фото расписания и домашних заданий.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Нужно для фото расписания и домашних заданий.</string>
 </dict>
 </plist>

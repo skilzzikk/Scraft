@@ -1,10 +1,14 @@
 import SwiftUI
+import UIKit
+import PhotosUI
 
 struct HomeworkImportSheet: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) private var dismiss
     @State private var url: String = ""
     @State private var showWeb = false
+    @State private var pickedPhoto: PhotosPickerItem? = nil
+    @State private var photoBusy = false
 
     var body: some View {
         NavigationStack {
@@ -40,12 +44,45 @@ struct HomeworkImportSheet: View {
 
                     ScraftCard {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Примечание")
+                            Text("Как это работает")
                                 .font(.system(size: 15, weight: .semibold))
-                            Text("school.mos.ru требует авторизацию. Откройте встроенный браузер, войдите, перейдите к нужному разделу (домашние задания/расписание) и нажмите \"Использовать ссылку\", затем загрузите. Если автоматически не распознаётся — можно добавить вручную.")
+                            Text("• Откройте school.mos.ru во встроенном браузере, войдите и откройте раздел \"Домашние задания\".\n• Нажмите \"Взять с этой страницы\" — приложение попробует считать ДЗ.\n• Если сайт не отдаёт данные, используйте фото/текст ниже.")
                                 .font(.system(size: 13))
                                 .foregroundColor(.scraftMuted)
                                 .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    ScraftCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Авто-импорт по фото")
+                                .font(.system(size: 15, weight: .semibold))
+                            Text("Сфотографируйте ДЗ (или выберите скриншот) — текст распознается автоматически.")
+                                .font(.system(size: 13))
+                                .foregroundColor(.scraftMuted)
+                            PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                                Label(photoBusy ? "Распознаю..." : "Выбрать фото ДЗ", systemImage: "photo")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundColor(.black)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.black, lineWidth: 1))
+                            }
+                            .disabled(photoBusy)
+                        }
+                    }
+
+                    ScraftCard {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Вставить текст")
+                                .font(.system(size: 15, weight: .semibold))
+                            Text("Скопируйте ДЗ и нажмите кнопку — Scraft разберёт его по предметам.")
+                                .font(.system(size: 13))
+                                .foregroundColor(.scraftMuted)
+                            ScraftGhostButton("Импортировать из буфера обмена", systemImage: "doc.on.clipboard") {
+                                let t = UIPasteboard.general.string ?? ""
+                                Task { await store.importHomework(fromPastedText: t) }
+                            }
                         }
                     }
 
@@ -84,6 +121,18 @@ struct HomeworkImportSheet: View {
                 })
             }
             .onAppear { url = store.mosRuHomeworkURL }
+            .onChange(of: pickedPhoto) { newItem in
+                guard let newItem else { return }
+                Task {
+                    photoBusy = true
+                    defer { photoBusy = false; pickedPhoto = nil }
+                    if let data = try? await newItem.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        await store.importHomework(fromImage: image)
+                    } else {
+                        store.setStatus("Не удалось прочитать фото.")
+                    }
+                }
+            }
         }
     }
 }
