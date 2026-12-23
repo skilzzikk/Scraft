@@ -66,7 +66,7 @@ struct ScheduleImportSheet: View {
                                     .foregroundColor(.black)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
-                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.black, lineWidth: 1))
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.scraftInk, lineWidth: 1))
                             }
                             .disabled(photoBusy)
                         }
@@ -94,7 +94,7 @@ struct ScheduleImportSheet: View {
                 }
                 .padding(16)
             }
-            .background(Color.white)
+            .background(Color.scraftBackground)
             .navigationTitle("Импорт")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -60,7 +60,7 @@ struct WebImportView: View {
                         }
                     }
                     .padding(12)
-                    .background(Color.white)
+                    .background(Color.scraftBackground)
                     .overlay(Rectangle().frame(height: 1).foregroundColor(.scraftLine), alignment: .top)
                 }
             }
@@ -68,7 +68,7 @@ struct WebImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Закрыть") { dismiss() }.foregroundColor(.black)
+                    Button("Закрыть") { dismiss() }.foregroundColor(.scraftInk).foregroundColor(.black)
                 }
                 if onImportPage == nil {
                     ToolbarItem(placement: .confirmationAction) {

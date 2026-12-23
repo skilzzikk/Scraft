@@ -20,6 +20,9 @@ final class AppStore: ObservableObject {
     @Published var isLoadingSchedule = false
     @Published var isLoadingHomework = false
     @Published var statusMessage: String? = nil
+    @Published var appearance: AppAppearance = .system {
+        didSet { UserDefaults.standard.set(appearance.rawValue, forKey: "scraft.appearance") }
+    }
 
     func setStatus(_ msg: String?) { statusMessage = msg }
 
@@ -33,6 +36,26 @@ final class AppStore: ObservableObject {
         }
         mosRuScheduleURL = UserDefaults.standard.string(forKey: "mosRuScheduleURL") ?? ""
         mosRuHomeworkURL = UserDefaults.standard.string(forKey: "mosRuHomeworkURL") ?? ""
+        let a = UserDefaults.standard.string(forKey: "scraft.appearance") ?? ""
+        appearance = AppAppearance(rawValue: a) ?? .system
+    }
+
+    func clearSchedule() {
+        schedule = Weekday.ordered.map { DaySchedule(name: $0.rawValue, lessons: []) }
+        statusMessage = "Расписание очищено."
+    }
+
+    func clearHomework() {
+        homework = []
+        statusMessage = "Домашние задания очищены."
+    }
+
+    func resetAll() {
+        schedule = Weekday.ordered.map { DaySchedule(name: $0.rawValue, lessons: []) }
+        homework = []
+        mosRuScheduleURL = ""
+        mosRuHomeworkURL = ""
+        statusMessage = "Данные приложения сброшены."
     }
 
     func load() {

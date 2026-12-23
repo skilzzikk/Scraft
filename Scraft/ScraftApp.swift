@@ -8,7 +8,7 @@ struct ScraftApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(store.appearance.colorScheme)
         }
     }
 }

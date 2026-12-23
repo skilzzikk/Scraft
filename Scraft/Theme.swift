@@ -1,11 +1,27 @@
 import SwiftUI
+import UIKit
 
 extension Color {
-    static let scraftBackground = Color.white
-    static let scraftSurface = Color(white: 0.96)
-    static let scraftInk = Color.black
-    static let scraftMuted = Color(white: 0.35)
-    static let scraftLine = Color(white: 0.85)
+    static let scraftBackground = Color(UIColor { tc in tc.userInterfaceStyle == .dark ? UIColor.black : UIColor.white })
+    static let scraftSurface = Color(UIColor { tc in tc.userInterfaceStyle == .dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.96, alpha: 1) })
+    static let scraftInk = Color(UIColor { tc in tc.userInterfaceStyle == .dark ? UIColor.white : UIColor.black })
+    static let scraftMuted = Color(UIColor { tc in tc.userInterfaceStyle == .dark ? UIColor(white: 0.7, alpha: 1) : UIColor(white: 0.35, alpha: 1) })
+    static let scraftLine = Color(UIColor { tc in tc.userInterfaceStyle == .dark ? UIColor(white: 0.28, alpha: 1) : UIColor(white: 0.85, alpha: 1) })
+    static let scraftCardAlt = Color(UIColor { tc in tc.userInterfaceStyle == .dark ? UIColor(white: 0.18, alpha: 1) : UIColor(white: 0.94, alpha: 1) })
+}
+
+enum AppAppearance: String, CaseIterable, Identifiable, Codable {
+    case system = "Системная"
+    case light = "Светлая"
+    case dark = "Тёмная"
+    var id: String { rawValue }
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
 }
 
 struct ScraftCard<Content: View>: View {
@@ -57,10 +73,10 @@ struct ScraftPrimaryButton: View {
                 if let systemImage { Image(systemName: systemImage) }
                 Text(title).fontWeight(.semibold)
             }
-            .foregroundColor(.white)
+            .foregroundColor(Color.scraftBackground)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(Color.black)
+            .background(Color.scraftInk)
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
@@ -82,12 +98,12 @@ struct ScraftGhostButton: View {
                 if let systemImage { Image(systemName: systemImage) }
                 Text(title).fontWeight(.medium)
             }
-            .foregroundColor(.black)
+            .foregroundColor(.scraftInk)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(Color.white)
+            .background(Color.scraftBackground)
             .overlay(
-                RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12).stroke(Color.scraftInk, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }

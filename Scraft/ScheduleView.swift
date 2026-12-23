@@ -28,7 +28,7 @@ struct ScheduleView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Scraft")
                         .font(.system(size: 20, weight: .bold, design: .serif))
-                        .foregroundColor(.black)
+                        .foregroundColor(.scraftInk)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
@@ -36,7 +36,7 @@ struct ScheduleView: View {
                         showAddLesson = true
                     } label: {
                         Image(systemName: "plus")
-                            .foregroundColor(.black)
+                            .foregroundColor(.scraftInk)
                     }
                     .accessibilityLabel("Добавить урок")
                 }
@@ -77,7 +77,7 @@ struct ScheduleView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Расписание")
                 .font(.system(size: 32, weight: .bold, design: .serif))
-                .foregroundColor(.black)
+                .foregroundColor(.scraftInk)
             Text("Твой школьный день — в одном месте.")
                 .font(.system(size: 14))
                 .foregroundColor(.scraftMuted)
@@ -97,11 +97,11 @@ struct ScheduleView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
-                            .background(isSelected ? Color.black : Color.white)
-                            .foregroundColor(isSelected ? .white : .black)
+                            .background(isSelected ? Color.scraftInk : Color.scraftBackground)
+                            .foregroundColor(isSelected ? Color.scraftBackground : Color.scraftInk)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10)
-                                    .stroke(Color.black, lineWidth: 1)
+                                    .stroke(Color.scraftInk, lineWidth: 1)
                             )
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
@@ -129,10 +129,10 @@ struct ScheduleView: View {
                     } label: {
                         Label("Урок", systemImage: "plus")
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(.black)
+                            .foregroundColor(.scraftInk)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.scraftInk, lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .opacity(day.lessons.isEmpty ? 0 : 1)
@@ -144,7 +144,7 @@ struct ScheduleView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Пока нет уроков")
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundColor(.black)
+                            .foregroundColor(.scraftInk)
                         Text("Добавьте урок вручную или импортируйте расписание по ссылке school.mos.ru.")
                             .font(.system(size: 14))
                             .foregroundColor(.scraftMuted)
@@ -175,15 +175,15 @@ struct ScheduleView: View {
             HStack(alignment: .top, spacing: 12) {
                 Text("\(index + 1)")
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white)
+                    .foregroundColor(.scraftBackground)
                     .frame(width: 28, height: 28)
-                    .background(Color.black)
+                    .background(Color.scraftInk)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lesson.subject.isEmpty ? "Урок" : lesson.subject)
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundColor(.black)
+                        .foregroundColor(.scraftInk)
                     if !lesson.time.isEmpty {
                         Label(lesson.time, systemImage: "clock")
                             .font(.system(size: 13))
@@ -218,7 +218,7 @@ struct ScheduleView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .foregroundColor(.black)
+                        .foregroundColor(.scraftInk)
                         .frame(width: 28, height: 28)
                 }
             }
@@ -230,7 +230,7 @@ struct ScheduleView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Импорт из school.mos.ru")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(.black)
+                    .foregroundColor(.scraftInk)
                 Text("Вставьте ссылку на расписание из school.mos.ru или добавьте уроки вручную. Можно открыть страницу во встроенном браузере и после входа скопировать нужную ссылку.")
                     .font(.system(size: 13))
                     .foregroundColor(.scraftMuted)
@@ -276,21 +276,21 @@ struct StatusBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle")
-                .foregroundColor(.black)
+                .foregroundColor(.scraftInk)
             Text(message)
                 .font(.system(size: 13))
-                .foregroundColor(.black)
+                .foregroundColor(.scraftInk)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .foregroundColor(.black)
+                    .foregroundColor(.scraftInk)
             }
             .buttonStyle(.plain)
         }
         .padding(12)
-        .background(Color(white: 0.94))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black, lineWidth: 1))
+        .background(Color.scraftCardAlt)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.scraftInk, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }

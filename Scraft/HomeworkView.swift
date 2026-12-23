@@ -39,7 +39,7 @@ struct HomeworkView: View {
                 ToolbarItem(placement: .principal) {
                     Text("Scraft")
                         .font(.system(size: 20, weight: .bold, design: .serif))
-                        .foregroundColor(.black)
+                        .foregroundColor(.scraftInk)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
@@ -47,7 +47,7 @@ struct HomeworkView: View {
                         showAdd = true
                     } label: {
                         Image(systemName: "plus")
-                            .foregroundColor(.black)
+                            .foregroundColor(.scraftInk)
                     }
                 }
             }
@@ -85,7 +85,7 @@ struct HomeworkView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Домашнее задание")
                 .font(.system(size: 32, weight: .bold, design: .serif))
-                .foregroundColor(.black)
+                .foregroundColor(.scraftInk)
             Text("Ничего не теряется. Всё под контролем.")
                 .font(.system(size: 14))
                 .foregroundColor(.scraftMuted)
@@ -104,9 +104,9 @@ struct HomeworkView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(selected ? Color.black : Color.white)
-                        .foregroundColor(selected ? .white : .black)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.black, lineWidth: 1))
+                        .background(selected ? Color.scraftInk : Color.scraftBackground)
+                        .foregroundColor(selected ? Color.scraftBackground : Color.scraftInk)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.scraftInk, lineWidth: 1))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
@@ -156,7 +156,7 @@ struct HomeworkView: View {
                 } label: {
                     Image(systemName: item.done ? "checkmark.square.fill" : "square")
                         .font(.system(size: 22))
-                        .foregroundColor(.black)
+                        .foregroundColor(.scraftInk)
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 2)
@@ -170,7 +170,7 @@ struct HomeworkView: View {
                     }
                     Text(item.task.isEmpty ? "Без описания" : item.task)
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(item.done ? .scraftMuted : .black)
+                        .foregroundColor(item.done ? .scraftMuted : .scraftInk)
                         .strikethrough(item.done, color: .scraftMuted)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
@@ -184,8 +184,8 @@ struct HomeworkView: View {
                                 .font(.system(size: 10, weight: .semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3)
-                                .background(Color.white)
-                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black, lineWidth: 1))
+                                .background(Color.scraftBackground)
+                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.scraftInk, lineWidth: 1))
                                 .clipShape(RoundedRectangle(cornerRadius: 5))
                         }
                     }
@@ -202,7 +202,7 @@ struct HomeworkView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .foregroundColor(.black)
+                        .foregroundColor(.scraftInk)
                         .frame(width: 28, height: 28)
                 }
             }
