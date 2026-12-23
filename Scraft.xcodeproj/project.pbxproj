@@ -16,7 +16,7 @@
 		A10000000000000000000007 /* LessonEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* LessonEditorSheet.swift */; };
 		A10000000000000000000008 /* ScheduleImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* ScheduleImportSheet.swift */; };
 		A10000000000000000000009 /* WebImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* WebImportView.swift */; };
-		A1000000000000000000000A /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A /* SettingsView.swift */; };
+		A1000000000000000000000F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000F /* SettingsView.swift */; };
 		A1000000000000000000000A /* HomeworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A /* HomeworkView.swift */; };
 		A1000000000000000000000B /* HomeworkEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000B /* HomeworkEditorSheet.swift */; };
 		A1000000000000000000000C /* HomeworkImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C /* HomeworkImportSheet.swift */; };
@@ -33,7 +33,7 @@
 		A20000000000000000000007 /* LessonEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LessonEditorSheet.swift; sourceTree = "<group>"; };
 		A20000000000000000000008 /* ScheduleImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleImportSheet.swift; sourceTree = "<group>"; };
 		A20000000000000000000009 /* WebImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebImportView.swift; sourceTree = "<group>"; };
-		A2000000000000000000000A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A2000000000000000000000F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A2000000000000000000000A /* HomeworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeworkView.swift; sourceTree = "<group>"; };
 		A2000000000000000000000B /* HomeworkEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeworkEditorSheet.swift; sourceTree = "<group>"; };
 		A2000000000000000000000C /* HomeworkImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeworkImportSheet.swift; sourceTree = "<group>"; };
@@ -73,7 +73,7 @@
 				A20000000000000000000007 /* LessonEditorSheet.swift */,
 				A20000000000000000000008 /* ScheduleImportSheet.swift */,
 				A20000000000000000000009 /* WebImportView.swift */,
-				A2000000000000000000000A /* SettingsView.swift */,
+				A2000000000000000000000F /* SettingsView.swift */,
 				A2000000000000000000000A /* HomeworkView.swift */,
 				A2000000000000000000000B /* HomeworkEditorSheet.swift */,
 				A2000000000000000000000C /* HomeworkImportSheet.swift */,
@@ -170,7 +170,7 @@
 				A10000000000000000000007 /* LessonEditorSheet.swift in Sources */,
 				A10000000000000000000008 /* ScheduleImportSheet.swift in Sources */,
 				A10000000000000000000009 /* WebImportView.swift in Sources */,
-				A1000000000000000000000A /* SettingsView.swift in Sources */,
+				A1000000000000000000000F /* SettingsView.swift in Sources */,
 				A1000000000000000000000A /* HomeworkView.swift in Sources */,
 				A1000000000000000000000B /* HomeworkEditorSheet.swift in Sources */,
 				A1000000000000000000000C /* HomeworkImportSheet.swift in Sources */,
